@@ -143,7 +143,6 @@ A live smoke check writes an explicit skipped result when credentials are absent
 ## Initial live-provider results: October 15, 2026
 
 A configured backend key successfully completed one smoke request and 30 benchmark requests against the pinned model; the provider returned `typesafe/jev-1.13-20260917` without errors.
-The [sanitized benchmark record](contributing/jev-live-benchmark-2026-10-15.json) retains labels, input fingerprints, answers, model scores, returned model identity, and usage without credentials.
 These are live model responses on the original recorded public market metadata, not live exchange discovery or scripted responses.
 
 Raw event choices agreed with all 30 labels: nine same-event and 21 different-event cases.
