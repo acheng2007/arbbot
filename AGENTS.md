@@ -1,147 +1,119 @@
-# Product Goal
+# Goal
 
-Build a complete prediction-market arbitrage discovery platform that continuously ingests data from multiple exchanges, identifies equivalent contracts, evaluates executable arbitrage opportunities, and presents those opportunities through a web interface.
+Help Adam find and make real arbitrage trades between Kalshi and Polymarket US, using Adam's own money.
 
-Design the system as a complete product from the beginning.
-Keep components modular and independently testable, but do not treat individual components as separate product versions.
-Implementation may proceed incrementally while preserving the integrated product architecture and end-to-end workflow.
+Success is a real trade that made money after fees, or solid evidence from live prices that such trades are not available.
+Nothing else counts as success: not architecture, test counts, documentation, or a working demo on synthetic data.
 
-# Product Scope
+# Why this file changed
 
-- Continuously discover markets and ingest contract metadata, resolution rules, prices, order books, and exchange status.
-- Normalize exchange data while preserving source identifiers, original terms, timestamps, and provenance.
-- Identify equivalent contracts across exchanges and explain the evidence and uncertainty behind each match.
-- Evaluate executable arbitrage using available liquidity, fees, slippage, order constraints, and capital requirements.
-- Present opportunities, contract comparisons, execution assumptions, data freshness, and ingestion health through a web interface.
-- Persist enough source data and evaluation history to reproduce and audit opportunity calculations.
-- Support reliable operation with configuration, monitoring, recovery, and documented setup and deployment.
+By October 15, 2026 the repo had about 13,600 lines of backend code, 9,100 lines of backend tests, 7,000 lines of web code, and 71 files under `docs/`.
+It had not qualified one real contract pair.
+All 30 real benchmark pairs were stuck at "incomplete", and every passing example was synthetic.
 
-The product discovers and evaluates opportunities.
-Automatic order placement, custody, and fund transfers require explicit scope and authorization before implementation.
+The previous version of this file caused that, in four ways:
 
-# Tech Stack
+1. It asked for a complete platform from the beginning, so every layer was built before anyone checked that tradeable gaps exist.
+2. It never required a result on live data, so synthetic fixtures could mark work as done.
+3. It kept every pair with an unresolved settlement question out of the opportunities list instead of putting the question to Adam, so no real pair got through.
+4. It rewarded more of everything: more abstraction, more edge cases, more handoff files.
 
-Build a fullstack application using the following agreed stack.
+Do not bring these patterns back.
 
-| Layer | Technology | Purpose |
-| --- | --- | --- |
-| Frontend | Next.js, React, TypeScript | Dashboard, contract comparisons, opportunity details, and account settings |
-| UI | Tailwind CSS, shadcn/ui | Accessible components and responsive layouts |
-| Frontend data | TanStack Query, TanStack Table | API state, filtering, sorting, and opportunity tables |
-| Backend API | Python, FastAPI, Pydantic | Validated APIs and shared domain models |
-| Market-data workers | Python `asyncio`, HTTPX, WebSocket clients | Continuous exchange ingestion, order-book maintenance, and recovery |
-| Database | PostgreSQL | Markets, contract mappings, opportunity history, users, and audit records |
-| Database access | SQLAlchemy, Alembic | Database models and versioned migrations |
-| Browser live updates | Server-Sent Events | Opportunity changes and ingestion status |
-| Testing | pytest, Vitest, Playwright | Backend, frontend, and end-to-end validation |
-| Local infrastructure | Docker Compose | Reproducible development services |
-| Production infrastructure | Container hosting, managed PostgreSQL | Persistent application and worker processes with durable storage |
-| Observability | Structured logs, OpenTelemetry, Prometheus/Grafana | Failure diagnosis, ingestion lag, and data freshness monitoring |
+# Work in this order
 
-Generate the TypeScript API client from FastAPI's OpenAPI schema to reduce frontend and backend contract drift.
-Keep financial calculations in Python using `Decimal` and persist exact financial values with PostgreSQL `NUMERIC`.
-Transmit exact financial values through APIs as strings to avoid JavaScript floating-point precision loss.
-Use PostgreSQL JSONB for exchange metadata where a flexible schema is appropriate.
-Introduce Redis when shared caching or worker coordination requires it, while keeping PostgreSQL as the durable source of truth.
-Select and pin supported dependency versions during implementation.
+Work only on the first gate that has not been passed.
+A gate is passed by its evidence, recorded in the status file, and not by the code written for it.
 
-# Architecture
+**Gate 1: Are there real gaps?**
+Pull live order books for real same-event pairs on both venues.
+Produce one ranked table with the pair, the price on each side, the size available, fees, the gap after fees, and the time both quotes were read.
+Repeat it over several days.
+Evidence: dated tables from live data, including the pairs with no gap.
+If no gap survives fees, stop and tell Adam before building anything else.
 
-Use a modular monolith in one repository with separately runnable web, API, and background worker processes.
-Keep shared backend domain logic in a single Python package.
-Run continuous ingestion in persistent workers independently of browser sessions and API requests.
+**Gate 2: Is a gap safe to trade?**
+For the best pairs, show both venues' settlement rules side by side and list each case where they could pay out differently.
+Adam decides whether to accept the risk.
+Evidence: Adam's yes or no on at least one real pair.
 
-Use this repository structure as the starting point:
+**Gate 3: Does a trade work?**
+Adam places a small trade by hand.
+Evidence: the actual fills, fees, and settlement compared with what the table predicted.
 
-```text
-arbbot/
-  apps/
-    web/
-  backend/
-    arbbot/
-      api/
-      exchanges/
-      ingestion/
-      matching/
-      arbitrage/
-      storage/
-      workers/
-    tests/
-  infra/
-  docs/
-```
+**Gate 4: Make it repeatable.**
+Only now improve speed, alerts, coverage, the web app, or deployment, and only where Gate 3 showed that it limits real trades.
 
-Use clear boundaries for exchange adapters, ingestion, normalized storage, contract matching, opportunity evaluation, application APIs, and the web interface.
-Choose the simplest architecture that supports reliable continuous operation and future exchanges.
-Module boundaries do not require separate services or deployments.
-Keep exchange-specific behavior in adapters and expose explicit, validated contracts between components.
-Separate deterministic matching and calculation logic from network access, persistence, and presentation.
-Treat background processing, persistence, the API, and the interface as parts of the same product.
+# Before starting any task
 
-# Contract Matching
+Answer these in one or two sentences each, in the pull request or the reply:
 
-Do not infer equivalence from similar titles alone.
-Compare outcomes, payout structures, event definitions, time zones, deadlines, resolution sources, cancellation rules, and exceptional settlement conditions.
-Retain the source terms and the rationale for each proposed match.
-Distinguish candidate matches, verified equivalence, and rejected matches.
-Follow [the accepted candidate-visibility decision](docs/decisions/candidate-visibility.md) when developing matching and presentation.
-Expose valid, fresh Jev same-event suggestions as unverified without a probability or confidence admission cutoff; use model scores for ranking and explanation.
-Only current automatic evidence and settlement checks can mark a relationship verified, independently of price profitability or financial-input availability.
-Explicit contradictions are mismatches; missing evidence remains unverified with reasons.
-Keep potential price gaps separate from qualified arbitrage estimates, and retain financial, freshness, source-invalidation, and operator-veto gates.
-This is the required development direction; do not claim its implementation is complete until matching, APIs, monitoring, and browser acceptance demonstrate it.
-Exclude unresolved semantic differences from opportunities presented as executable arbitrage.
+- Which gate does this move, and what will Adam be able to see or decide afterwards?
+- What is the smallest version that produces that?
 
-# Opportunity Evaluation
+If it does not move the current gate, do not do it.
+Tell Adam what was skipped and why, even if an older document or issue asks for it.
 
-Use executable bid and ask prices and order-book depth rather than last-trade prices or midpoints.
-Calculate size-dependent net results after applicable fees, slippage assumptions, rounding, minimum order sizes, and other exchange constraints.
-Use decimal or integer monetary representations with explicit units and precision.
-Verify the combined payoff across all relevant settlement outcomes.
-Distinguish theoretical price discrepancies from opportunities supported by current executable quotes.
-State capital, balance, inventory, and venue-access assumptions when those conditions cannot be verified.
-Expose quote age, cross-exchange timing differences, partial-fill risk, and execution uncertainty.
-Do not present estimated profitability as guaranteed profit.
+# Definition of done
 
-# Ingestion and Reliability
+A task is done when its result has been shown on live data from both venues.
+Show Adam the actual output, such as real pairs and real numbers.
 
-Make ingestion idempotent and support reconnects, bounded retries, rate limits, backoff, and recovery after interruption.
-Track source timestamps and receipt timestamps separately.
-Detect stale, incomplete, out-of-order, and invalid data before it reaches opportunity evaluation.
-Resynchronize order books when sequence gaps or integrity failures occur.
-Surface degraded exchange connectivity and suppress or clearly invalidate affected opportunities.
-Keep credentials out of source control, logs, and browser bundles.
-Use recorded fixtures and explicit simulation modes for reproducible development without presenting synthetic data as live data.
+Synthetic, simulated, and recorded data are for tests only.
+Never count them as progress on a gate, and always label them.
+If live data cannot be reached, say so and report the task as not done.
+A finding of "no gap" or "this does not work" is a useful result, so report it plainly.
 
-# Web Experience
+# Keep it small
 
-Make each opportunity understandable through its venues, contracts, trade directions, available size, capital requirement, costs, net payoff, freshness, and matching rationale.
-Provide useful loading, empty, stale-data, and error states.
-Support inspection of underlying contract terms and calculation assumptions.
-Use accessible, responsive layouts and scrutinize the interface during end-to-end validation.
+- Use the code that exists before writing more. A script that prints a table is enough for Gate 1.
+- Do not add a service, framework, database table, abstraction, venue, or contract family unless the current gate cannot be passed without it.
+- Prefer deleting to adding. Code that the current gate's path does not use is a candidate for removal.
+- Propose large deletions in their own pull request, listing what goes and why, and let Adam merge it.
+- Keep pull requests small enough to read in one sitting.
+- Do not fix unrelated problems. Mention them in one line.
 
-# Engineering and Validation
+**Frozen until Gate 3 is passed:** new web screens and visual polish, sign-in and review workflows, tracing and metrics, deployment, new venues, Polymarket International, Jev tuning, and expansion of the automatic settlement grammar.
+Fix something frozen only if it blocks the current gate.
 
-Prioritize simplicity, quality, robustness, scalability, and long-term maintainability over short-term development cost.
-Keep components independently testable and validate the integrated path from exchange data through matching and evaluation to the rendered interface.
-Cover settlement edge cases, fee calculations, depth-dependent sizing, rounding, stale data, reconnects, duplicate updates, and partial exchange outages with meaningful tests.
-Verify current exchange documentation before relying on API behavior, fee schedules, or resolution semantics.
-Document chosen technologies, supported exchanges, configuration, local startup, checks, deployment, and operational limitations as they are implemented.
-Do not invent commands or claim checks passed when they have not been run.
+# Rules that protect the money
 
-Always begin a bug fix by reproducing the reported behavior in an end-to-end setting before changing code.
-If true end-to-end reproduction is unavailable, explain the limitation and use the closest user-facing reproduction possible before editing.
-Use the reproduction to identify the actual root cause and verify the completed fix.
-During end-to-end testing, scrutinize the UI and aim for pixel-perfect results.
-Fix clear quality problems outside the immediate task when the fix is safe and reasonably scoped, and mention the additional change.
+These are not up for simplification:
 
-# Session Handoff
+- Use executable bid and ask prices with available size, never last-trade prices or midpoints.
+- Subtract each venue's fees and rounding before calling anything a gap. If a fee is unknown, say so and never treat it as zero.
+- Use `Decimal` or integers for money, never floats, and send money through APIs as strings.
+- Show when each quote was read, and do not compare quotes that are stale or far apart in time.
+- Similar titles do not mean the same contract. Check the event, date, threshold, resolution source, and cancellation rules.
+- Show uncertain pairs with their open questions instead of hiding them. Never label them as safe.
+- Never call an estimate a guaranteed profit. Both sides may not fill.
+- Do not place orders, move funds, or connect to a trading account unless Adam explicitly asks for that step.
+- Keep keys and credentials out of git, logs, and the browser.
+- Check current exchange documentation before relying on API behavior, fees, or settlement rules.
 
-Whenever you finish a task, update the relevant handoff file with the concrete next step before ending the session.
-Use `docs/contributing/frontend-handoff.md` for frontend workstreams, or create or update a matching handoff under `docs/contributing/` for other workstreams.
-Record what was completed, the current branch or PR if any, blockers, and the single clearest next action for the following agent or chat.
-Commit the handoff update (along with the finished work when applicable) before stopping.
-Do not leave unfinished work without a committed next-step handoff.
+# Testing
+
+Test the money math and pair matching well, because mistakes there lose money.
+Elsewhere, test what would break the current gate.
+Run the tests that cover the change, and let CI run the full suite.
+For a bug, reproduce it before fixing it.
+Never claim that a check passed if it was not run.
+
+# Stack
+
+Keep the current stack: Python, FastAPI, and PostgreSQL in `backend/`, and Next.js in `apps/web/`.
+Setup and commands are in `docs/development.md`.
+Regenerate the TypeScript client after changing an API schema, and never edit generated files by hand.
+
+# Documents
+
+`docs/status.md` is the only status file.
+It says which gate is current, the latest live evidence, what is blocking, and the single next action.
+Update it when one of those changes, replace old text instead of appending, and keep it under one page.
+
+Do not create handoff files, roadmaps, or decision records.
+This file overrides every other document in the repo.
+The roadmap, `docs/decisions/`, `docs/contributing/`, `CONTRIBUTING.md`, and the open issues describe the old plan and are background only.
 
 # Writing and Git
 
