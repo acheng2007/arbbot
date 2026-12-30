@@ -23,13 +23,13 @@ from arb import exchanges, prices
 from arb.contracts import from_kalshi, from_polymarket
 from arb.match import match
 
-MAX_SECONDS_APART = 5
+MAX_SECONDS_APART = 10
 BOOK_CACHE_SECONDS = 30  # Polymarket US serves a stored copy of each book for this long.
 MIN_PROFIT = 1  # Dollars. Smaller gaps are not worth reading a book for.
 SUSPICIOUS = Decimal("0.10")
 FIELDS = (
     "question outcome buy size kalshi_price polymarket_price kalshi_fee polymarket_fee "
-    "before_fees cost profit return_pct profit_at_api_fee settles kalshi_read polymarket_read "
+    "before_fees cost profit return_pct yearly_pct profit_at_api_fee settles kalshi_read polymarket_read "
     "check match_score kalshi polymarket kalshi_rule polymarket_rule"
 ).split()
 
@@ -112,16 +112,20 @@ def quote(pair, kalshi, polymarket, rate_k):
         theirs = side
     apart = [middle(*asks_k), middle(*asks_p)]
     check = ""
-    if None not in apart and abs(apart[0] - apart[1]) > SUSPICIOUS:
+    if None in apart:
+        check = "one exchange has offers on one side only, so its price may mean little"
+    elif abs(apart[0] - apart[1]) > SUSPICIOUS:
         check = "prices far apart: rules probably differ or one book is empty"
     ends = [right.raw.get("expected_expiration_time") or right.raw["close_time"]]
     ends.append(left.raw.get("endDate") or ends[0])
+    days = max(1, (datetime.fromisoformat(max(ends)) - exchanges.now()).days)
     return {
         **trade,
         "question": right.title,
         "outcome": right.outcome,
         "buy": f"Kalshi {side.upper()} + Polymarket {theirs.upper()}",
         "return_pct": 100 * trade["profit"] / trade["cost"],
+        "yearly_pct": 36500 * trade["profit"] / trade["cost"] / days,
         "profit_at_api_fee": api["profit"],
         "settles": max(ends)[:10],
         "kalshi_read": read_k,
@@ -137,12 +141,15 @@ def quote(pair, kalshi, polymarket, rate_k):
 
 async def live_rows(http_k, http_books, pairs, rate, outcomes):
     """Read both live books for each pair within a few seconds of each other."""
-    waiting = deque((pair, exchanges.now(), 0) for pair in pairs)
-    rows = []
-    while waiting:
-        pair, not_before, tries = waiting.popleft()
+    first, again, rows = deque(pairs), deque(), []
+    while first or again:
+        # A pair waiting for a fresh copy goes first once it is due, before the copy ages again.
+        if again and (not first or again[0][1] <= exchanges.now()):
+            pair, due, tries = again.popleft()
+            await asyncio.sleep(max(0, (due - exchanges.now()).total_seconds()))
+        else:
+            pair, tries = first.popleft(), 0
         left, right, _ = pair
-        await asyncio.sleep(max(0, (not_before - exchanges.now()).total_seconds()))
         try:
             book, read_at = await exchanges.polymarket_book(http_books, left.id)
             kalshi = (await exchanges.kalshi_books(http_k, [right.id]))[right.id]
@@ -156,7 +163,8 @@ async def live_rows(http_k, http_books, pairs, rate, outcomes):
             if row := quote(pair, kalshi, (book, read_at), rate(right)):
                 rows.append(row)
         elif tries < 3:  # A stored copy: come back once it has expired.
-            waiting.append((pair, read_at + timedelta(seconds=BOOK_CACHE_SECONDS + 1), tries + 1))
+            again.append((pair, read_at + timedelta(seconds=BOOK_CACHE_SECONDS + 1), tries + 1))
+            again = deque(sorted(again, key=lambda waiting: waiting[1]))
         else:
             outcomes["quotes too far apart in time"] += 1
     return rows
@@ -235,7 +243,7 @@ def main():
     for row in rows[:25]:
         mark = "?" if row["check"] else " "
         print(
-            f"{mark} ${row['profit']:>7.2f} on ${row['cost']:>8.2f} ({row['return_pct']:.1f}%) "
+            f"{mark} ${row['profit']:>7.2f} on ${row['cost']:>8.2f} ({row['yearly_pct']:.1f}% a year) "
             f"{row['settles']}  {row['buy']}  {row['question'][:60]} / {row['outcome'][:30]}"
         )
 

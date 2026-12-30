@@ -4,13 +4,18 @@ Updated December 30, 2026.
 
 **Current gate:** Gate 1 in [AGENTS.md](../AGENTS.md), are there real gaps?
 
-**Live evidence so far:** none.
-No table of live gaps after fees has been recorded for real Kalshi and Polymarket US pairs.
-The October benchmark labeled 9 of its 30 real pairs as the same event, which gives a starting list, but those markets may have closed since.
+**Live evidence so far:** one day, December 30, 2026, read between 19:52 and 19:57 UTC.
+The scanner matched 12,764 pairs from about 52,900 Polymarket US markets and 152,500 Kalshi contracts, and 10,449 had prices on both sides.
+Of those, 176 could have made a dollar or more after fees on listed prices, and the 75 most promising had both live order books read within 10 seconds of each other.
+33 still showed a gap after fees at the 0.11 Polymarket US rate, and none was worth trading:
 
-**Blocking:** the cloud environment's network settings refuse `gateway.polymarket.us`; Kalshi's public API is reachable.
-Adam can allow it, or the check can run on Adam's computer.
-The documented live demo reads public data and needs no exchange account.
+- The biggest, measles cases above 10,000 in 2026, is a settlement difference. Polymarket US counts only what the CDC has posted by December 31, when the last posted count is 9,934. Kalshi's rule has no such wording.
+- The rest are thin, wrongly matched, or tie money up until 2028 for well under 1 percent. The largest was $785 on $128,257 until November 2028.
+- The best one that settles in early 2027 was $27.62 on $4,728, on the Best Director Oscar.
 
-**Next action:** print one ranked table of live gaps after fees for currently open same-event pairs, reusing the existing exchange adapters and fee code.
-Then propose removing the code that path does not use.
+**Known limits:** Polymarket US allows about five order-book reads every ten seconds, so gaps that last seconds, such as during live games, are missed.
+The table came from running the scanner's steps separately on a Kalshi list saved at 18:00 UTC. Prices were live.
+
+**Blocking:** nothing.
+
+**Next action:** run `python -m arb.scan` once a day for several days, including during live games, and record whether any unflagged gap beats what the same money would earn elsewhere.

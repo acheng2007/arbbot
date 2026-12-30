@@ -26,7 +26,8 @@ After that, most of the time goes on Polymarket US order books, which can only b
 ## Reading the table
 
 - `profit` uses the 0.11 Polymarket US fee rate that new traders pay in the app. `profit_at_api_fee` uses the 0.0695 API rate.
-- `check` marks pairs whose prices are far apart. That usually means the rules differ or one book is nearly empty.
+- `yearly_pct` spreads the return over the days until both sides settle, since the money is tied up until then.
+- `check` marks pairs whose prices are far apart or quoted on one side only. That usually means a wrong match, different rules, or a nearly empty book.
 - `kalshi_rule` and `polymarket_rule` must be read side by side before any trade. The matcher compares questions, not every settlement clause.
 - A row is a lead and not a guaranteed profit, because both sides may not fill and the two exchanges may settle differently.
 
