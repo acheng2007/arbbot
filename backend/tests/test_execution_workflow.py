@@ -19,7 +19,7 @@ from arbbot.execution.models import (
 from arbbot.execution.repository import ExecutionRepository
 from arbbot.fees.executable import fee_bound
 from arbbot.fees.models import Fill
-from arbbot.fees.refresh import kalshi_parameters
+from arbbot.fees.refresh import FeePolicyError, kalshi_parameters, us_coefficient
 from arbbot.matching.contracts import definition_hash
 from arbbot.matching.service import match_markets
 from arbbot.reviews.models import Actor, ReviewValidationError, RevisionConflict
@@ -62,12 +62,10 @@ def test_kalshi_depth_bound_dominates_fragmented_execution(precision, price):
         }
     )
     bound = fee_bound(p, (Fill(price=price, quantity="3"),), now)
-    for partition in (
-        [Decimal("0.01")] * 300,
-        [Decimal("0.03")] * 100,
-        [Decimal("1")] * 3,
-        [Decimal("3")],
-    ):
+    partitions = [[Decimal("1")] * 3, [Decimal("3")]]
+    if price * Decimal("0.01") % Decimal(precision) == 0:
+        partitions += [[Decimal("0.01")] * 300, [Decimal("0.03")] * 100]
+    for partition in partitions:
         accumulator, total = Decimal(0), Decimal(0)
         for quantity in partition:
             revenue = -price * quantity
@@ -88,6 +86,28 @@ def test_kalshi_depth_bound_dominates_fragmented_execution(precision, price):
             accumulator -= rebate
             total += trade + rounding - rebate
         assert bound >= total
+
+
+def test_kalshi_fee_stays_close_to_the_published_formula():
+    now = utcnow()
+    p = policy("kalshi", now)
+    # Formula: 0.07 x 100 x P x (1 - P). The old bound charged 2.76 at 0.50.
+    for price, formula in (("0.50", "1.75"), ("0.05", "0.3325"), ("0.955", "0.300825")):
+        fee = fee_bound(p, (Fill(price=price, quantity="100"),), now)
+        assert Decimal(formula) < fee <= Decimal(formula) + Decimal("0.0202")
+
+
+def test_us_fee_uses_the_rate_published_on_the_market():
+    now = utcnow()
+    fills = (Fill(price="0.5", quantity="100"),)
+    for rate, fee in (("0.11", "2.75"), ("0.0695", "1.74")):
+        p = policy("polymarket_us", now).model_copy(
+            update={"coefficient": us_coefficient({"feeCoefficient": rate})}
+        )
+        assert fee_bound(p, fills, now) == Decimal(fee)
+    for raw in ({}, {"feeCoefficient": "0.12"}, {"feeCoefficient": 0.11}):
+        with pytest.raises(FeePolicyError):
+            us_coefficient(raw)
 
 
 def test_us_cumulative_cap_is_partition_independent_and_half_even():

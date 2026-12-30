@@ -133,6 +133,7 @@ def us(index, suffix=""):
         "closed": False,
         "status": "MARKET_STATUS_OPEN",
         "minimumTradeQty": "1",
+        "feeCoefficient": "0.10",
         "orderPriceMinTickSize": "0.01",
         "marketSides": [
             {

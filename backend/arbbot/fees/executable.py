@@ -24,14 +24,18 @@ def _binary_bound(policy, fills, now):
             or any(f.quantity % increment or f.price % Decimal("0.0001") for f in fills)
         ):
             return None
+        # Kalshi rebates rounding overpayment across an order's fills, so the total
+        # converges to one equivalent fill. When 0.01 contracts at this price is a
+        # whole number of balance units, every charge is at least one unit, a rebate
+        # is always possible, and less than one unit is left over for the order.
+        # Other prices can lose a unit on a fractional fill. Allow one such loss per
+        # contract; an order split into more fractional fills could cost more.
+        unit = Decimal(precision)
         quantity = sum((f.quantity for f in fills), Decimal(0))
-        executions = quantity / increment
-        # Each execution rounds model fees up by <1 microdollar, and its
-        # balance adjustment is <precision. Accumulator rebates only reduce
-        # charges, but cannot always exhaust the accumulator due to the cap
-        # prohibiting negative net fill fees. This bound does not assume that
-        # the order ends with a residual accumulator below one precision unit.
-        bound = exact + executions * (Decimal("0.000001") + Decimal(precision))
+        uneven = sum((f.quantity for f in fills if f.price * increment % unit), Decimal(0))
+        losses = 1 + uneven.to_integral_value(rounding=ROUND_CEILING)
+        # Each execution also rounds its model fee up by less than a microdollar.
+        bound = exact + quantity / increment * Decimal("0.000001") + losses * unit
         return bound.quantize(Decimal("0.000001"), rounding=ROUND_CEILING)
 
 

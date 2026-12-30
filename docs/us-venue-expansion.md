@@ -90,7 +90,7 @@ Polymarket US evaluation is explicitly blocked on rules, fees, and access verifi
 Enabled-venue filtering does not establish account/product eligibility.
 The unfinished local Kalshi fee provider is not connected to automatic evaluation.
 
-Full SQLite backend and frontend unit/type/lint/contract checks passed on October 11 at the counts recorded in the [integrated status handoff](contributing/project-status-handoff.md).
+Full SQLite backend and frontend unit/type/lint/contract checks passed on October 11.
 Docker is unavailable, so fresh running-stack PostgreSQL, migration, and desktop/mobile smoke validation remains required.
 No complete US eligibility model, automatic US fee integration, authenticated browser review workflow, immediate quote-recheck path, or seven-day study has been delivered.
 Crypto.com and ForecastEx/CME assessments remain future work; candidate descriptions above retain their October 1 evidence date.
@@ -98,4 +98,3 @@ Crypto.com and ForecastEx/CME assessments remain future work; candidate descript
 Next action: restore Docker and finish integrated validation and capability documentation for the existing US discovery work.
 Then complete source/exception evidence, eligibility gates, fees, authenticated reviews, and freshly rechecked conditional estimates for a supported pair before adding another venue.
 If settlement incompatibility prevents approval, preserve the conflict and assess another pair.
-See the [US expansion handoff](contributing/us-expansion-handoff.md) for concrete acceptance checks.

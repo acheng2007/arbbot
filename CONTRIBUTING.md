@@ -1,7 +1,6 @@
 # Contributing
 
-Start with the [implementation roadmap](docs/implementation-roadmap.md) and [contributor issue index](docs/contributing/README.md).
-The issue index separates ready work from dependency-blocked work and identifies the primary file ownership for each PR.
+Start with [AGENTS.md](AGENTS.md) and [the current status](docs/status.md).
 New paths listed in issues are proposed module boundaries, not claims that those files already exist.
 
 ## One issue, one pull request

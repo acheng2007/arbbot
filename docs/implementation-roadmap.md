@@ -3,7 +3,6 @@
 Updated October 15, 2026 against the committed implementation on `backend/completion`.
 This roadmap describes one integrated product: continuously find cross-exchange prediction-market opportunities, explain their economics and uncertainty, and surface useful results without waiting for human approval.
 The [system design](system-design.md) defines component boundaries and the target workflow.
-The [project status handoff](contributing/project-status-handoff.md) records implementation evidence and the next action.
 
 ## Product direction
 
@@ -64,7 +63,7 @@ Positive automatic acceptance examples are explicitly synthetic complete contrac
 They establish workflow correctness, not real-pair qualification coverage.
 
 The Jev benchmark records eight of nine labeled same-event counterparts retrieved by the deterministic baseline, 21 different-event pairs, and insufficient exceptional-settlement evidence across all 30 pairs.
-The [October 15 live-provider benchmark](contributing/jev-live-benchmark-2026-10-15.json) completed all 30 pairs without errors and matched every raw event label, but added no candidates at the current thresholds; assisted recall stayed eight of nine.
+The October 15 live-provider benchmark completed all 30 pairs without errors and matched every raw event label, but added no candidates at the current thresholds; assisted recall stayed eight of nine.
 This is a small recorded sample, not proof of general accuracy or settlement compatibility.
 The corpus also lacks authentic uncertain event-identity labels.
 Broader venue streaming, production latency measurements, staging operations, and a forward paper study remain unfinished.
@@ -141,7 +140,7 @@ Operational instrumentation starts with the earlier milestones; production rollo
 
 ## Validation baseline and planning rules
 
-The [automatic acceptance report](contributing/automatic-qualification-acceptance-2026-10-14.json) records 566 passing tests on each backend database, supplemental source/pagination checks, 66 frontend unit tests, and 66 desktop/mobile fixture tests.
+The October automatic acceptance run recorded 566 passing tests on each backend database, supplemental source/pagination checks, 66 frontend unit tests, and 66 desktop/mobile fixture tests.
 It also records type, lint, generated-contract, build, and recorded automatic worker/API results.
 The subsequent October 15 live Jev benchmark is separate evidence for event classification on recorded metadata; it does not extend settlement qualification coverage.
 Those checks were run for the implementation, not rerun for this documentation update.
@@ -149,7 +148,6 @@ Connected Jev browser coverage predates the automatic backend addition; full aut
 
 Keep the agreed stack and a modular monolith with independently supervised worker tasks.
 Do not introduce Redis, a second generative model, or additional services without an observed coordination or throughput need.
-Historical issue scopes in the [contributor index](contributing/README.md) remain traceability records; their review-first dependencies no longer define the critical path.
 Optional review tooling and private execution-readiness work do not block public discovery.
 
 **Next action:** implement the accepted candidate-visibility decision across matching, APIs, monitoring, and browser comparisons, then demonstrate low-score Unverified suggestions alongside independently Verified matches and financially gated estimates.
