@@ -140,6 +140,7 @@ async def automatic(database, fixture_market, tmp_path):
                         no_native_price_is_complement=bool(index),
                         gross_short_collateral_per_contract="1" if index else None,
                     ),
+                    "raw": {**original.raw, "feeCoefficient": "0.10"} if index else original.raw,
                 }
             )
             await repository.save_market(market)

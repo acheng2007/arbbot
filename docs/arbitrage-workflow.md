@@ -99,13 +99,14 @@ Policies refresh outside the pure financial engine and are immutable, versioned 
 Kalshi retrieval includes current series policies, complete event override history, and scheduled series/event changes.
 The captured general fee formula and rounding documentation must remain available and match the supported implementation.
 Unsupported models or missing execution granularity return unavailable fees.
-Kalshi's bound is independent of unknown fragmentation within aggregated book levels and includes possible trade and balance rounding at the documented minimum execution increment.
-It deliberately makes no assumption that the order's final accumulator is fully rebated.
+Kalshi rebates rounding overpayment across an order's fills, so its estimate is the published formula plus a small rounding allowance.
+At whole-cent prices the allowance covers any split of the order; at finer prices it assumes at most one unrebated fractional fill per contract.
 Non-direct/FCM account charges are currently unavailable because third-party fees cannot be verified from the exchange schedule alone.
 They require additional verified policy support before enabling estimates for that account class.
 
 US standard taker estimates use the documented cumulative half-even rounded cap.
-The implementation uses the higher supported standard coefficient of 0.10 as a conservative bound across standard and Table Tennis instruments.
+The coefficient is the `feeCoefficient` published on each market, which was 0.11 on December 30, 2026, the app and web rate below $10,000 of 30-day volume.
+The [fee schedule](https://docs.polymarket.us/fees) lists a flat 0.0695 for API trades, so API costs would be lower than shown.
 Maker rebates, discounts, combos, and unverified account-specific schedules are excluded.
 Live fee failures never borrow simulation cost envelopes.
 Failures produce explicit unavailable policy revisions, withdraw dependent estimates, and do not stop unrelated refreshes.

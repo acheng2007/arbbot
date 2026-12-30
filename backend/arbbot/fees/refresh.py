@@ -10,6 +10,7 @@ from urllib.parse import quote
 
 from arbbot.domain import digest, utcnow
 from arbbot.execution.models import (
+    US_TAKER_COEFFICIENTS,
     Citation,
     ConfigurationWrite,
     ExecutableFeePolicy,
@@ -24,7 +25,6 @@ from arbbot.sources.text import derive_text
 logger = logging.getLogger(__name__)
 
 BASE = "https://external-api.kalshi.com/trade-api/v2"
-US_EFFECTIVE = datetime.fromisoformat("2026-10-07T14:00:00+00:00")
 ACTOR = Actor(issuer="official-policy-refresh", subject="public-fee-schedules")
 
 
@@ -85,6 +85,19 @@ def kalshi_parameters(metadata, now):
     if not coefficient.is_finite() or coefficient < 0:
         raise ValueError("Invalid fee multiplier")
     return coefficient, expiry
+
+
+def us_coefficient(raw):
+    """The gateway publishes each market's taker coefficient (lowest volume tier)."""
+    value = raw.get("feeCoefficient")
+    if value is None:
+        raise FeePolicyError("incomplete_metadata")
+    if isinstance(value, (bool, float)):
+        raise FeePolicyError("unsupported_policy")
+    coefficient = Decimal(value)
+    if coefficient not in US_TAKER_COEFFICIENTS:
+        raise FeePolicyError("unsupported_policy")
+    return coefficient
 
 
 def documented_general_rate(body):
@@ -201,8 +214,9 @@ class FeeRefresh:
         now, metadata = utcnow(), {}
         if market.venue == "polymarket_us":
             url = "https://docs.polymarket.us/fees"
-            coefficient = Decimal("0.10")  # Upper bound for standard and Table Tennis.
-            expiry, effective = now + timedelta(minutes=5), US_EFFECTIVE
+            coefficient = us_coefficient(market.raw)
+            metadata = {"feeCoefficient": str(coefficient)}
+            expiry, effective = now + timedelta(minutes=5), now
             formula, increment, precision = "us_standard", None, None
         elif market.venue == "kalshi":
             if permission.fee_account_class != "direct":
@@ -273,8 +287,9 @@ class FeeRefresh:
         if text.status != "complete":
             raise ValueError("Fee documentation extraction incomplete")
         if market.venue == "polymarket_us":
-            required = ("October 7, 2026", "0.0695", "0.10", "cumulative exact fee")
-            if not all(part in body for part in required):
+            # The market's own rate must also appear on the public schedule.
+            published = {Decimal(number) for number in re.findall(r"0\.\d+", body)}
+            if coefficient not in published or "round half to even" not in " ".join(body.split()):
                 raise ValueError("US fee schedule changed or unsupported")
         quotation = next((page.text[:8000] for page in text.pages if page.text), "")
         supporting_sources = []

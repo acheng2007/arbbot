@@ -7,6 +7,10 @@ from pydantic import AwareDatetime, Field, StrictBool, field_validator, model_va
 from arbbot.domain import Model, Venue
 from arbbot.reviews.models import Actor, Hash, RevisionId
 
+# https://docs.polymarket.us/fees, read December 30, 2026. App and web trades pay
+# 0.11, 0.10, 0.09 or 0.0695 by 30-day volume; API trades pay a flat 0.0695.
+US_TAKER_COEFFICIENTS = tuple(Decimal(v) for v in ("0.0695", "0.09", "0.10", "0.11"))
+
 
 class Citation(Model):
     artifact_id: Hash
@@ -99,8 +103,7 @@ class ExecutableFeePolicy(Model):
         ):
             raise ValueError("Unverified Kalshi account precision or execution granularity")
         if self.formula == "us_standard" and (
-            self.coefficient not in (Decimal("0.0695"), Decimal("0.10"))
-            or self.account_class != "standard"
+            self.coefficient not in US_TAKER_COEFFICIENTS or self.account_class != "standard"
         ):
             raise ValueError("Only documented standard US policies are supported")
         from arbbot.fees.executable import FORMULAS
