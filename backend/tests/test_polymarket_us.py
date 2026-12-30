@@ -1,5 +1,6 @@
 import hashlib
 import json
+from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 
@@ -104,7 +105,14 @@ def test_different_team_or_competition_never_gets_same_event():
         assert not any(m.comparison.same_event for m in matches)
 
 
-async def test_bounded_catalog_selects_world_series_only():
+async def test_bounded_catalog_selects_world_series_only(monkeypatch):
+    # The adapter drops expired markets, so read the recorded catalog as of its capture time.
+    captured_at = next(
+        datetime.fromisoformat(item["captured_at"])
+        for item in recorded("manifest.json")
+        if item["file"] == "polymarket-us-catalog.json"
+    )
+    monkeypatch.setattr("arbbot.exchanges.polymarket_us.utcnow", lambda: captured_at)
     calls = []
 
     async def respond(request):
