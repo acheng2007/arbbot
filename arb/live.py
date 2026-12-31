@@ -9,7 +9,7 @@ often gaps appear and whether they last 30 seconds. Seeing shorter ones needs it
 import argparse
 import asyncio
 import csv
-from collections import Counter
+from collections import Counter, defaultdict, deque
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -22,6 +22,7 @@ REFRESH_SECONDS = 31
 STARTS_SOON = timedelta(minutes=10)
 LONGEST_GAME = timedelta(hours=5)
 MAX_SECONDS_APART = 3
+KEPT = timedelta(seconds=60)
 FIELDS = (
     "at kalshi polymarket question outcome buy size kalshi_price polymarket_price cost "
     "profit_at_api_fee profit_at_app_fee listed_only seconds_apart check"
@@ -73,70 +74,106 @@ def row(pair, kalshi, book, at, apart, rate, listed_only):
     }
 
 
+class KalshiHistory:
+    """Recent Kalshi books, so an older Polymarket answer is compared with the same moment."""
+
+    def __init__(self):
+        self.books = defaultdict(deque)
+
+    async def read(self, http, tickers):
+        self.add(await exchanges.kalshi_books(http, tickers))
+
+    def add(self, found):
+        for ticker, (book, at) in found.items():
+            books = self.books[ticker]
+            books.append((at, book))
+            while at - books[0][0] > KEPT:
+                books.popleft()
+
+    def at(self, ticker, moment):
+        """(book, seconds away from the moment), or None when nothing was read close enough."""
+        near = [(abs((at - moment).total_seconds()), book) for at, book in self.books[ticker]]
+        apart, book = min(near, key=lambda n: n[0], default=(None, None))
+        return (book, apart) if apart is not None and apart <= MAX_SECONDS_APART else None
+
+
 async def watch(http_k, http_p, http_books, pairs, rate, until, save, seen):
     """Compare every pair each time Polymarket publishes, then read the full book of any gap."""
-    due = asyncio.get_running_loop().time
+    clock = asyncio.get_running_loop().time
+    history, checking = KalshiHistory(), set()
 
     async def group(chunk):
         while exchanges.now() < until:
-            started = due()
-            now = exchanges.now()
+            started, now = clock(), exchanges.now()
             live = [p for p in chunk if playing(p[0], now)]
             if live:
                 await compare(live)
-            await asyncio.sleep(max(1, REFRESH_SECONDS - (due() - started)))
+            await asyncio.sleep(max(1, REFRESH_SECONDS - (clock() - started)))
 
     async def compare(live):
         try:
-            (quotes, read_p), books = await asyncio.gather(
+            (quotes, at), _ = await asyncio.gather(
                 polymarket_quotes(http_p, sorted({p[0].id for p in live})),
-                exchanges.kalshi_books(http_k, [p[1].id for p in live]),
+                history.read(http_k, [p[1].id for p in live]),
             )
         except httpx.HTTPError:
             seen["failed reads"] += 1
             return
         for pair in live:
             left, right, _ = pair
-            market = quotes.get(left.id)
-            if not market or right.id not in books or market.get("closed"):
+            market, kalshi = quotes.get(left.id), history.at(right.id, at)
+            if not market or market.get("closed"):
                 seen["not trading"] += 1
                 continue
-            book_k, read_k = books[right.id]
-            apart = abs((read_k - read_p).total_seconds())
-            if apart > MAX_SECONDS_APART:
-                seen["read too far apart"] += 1
+            if not kalshi:
+                seen["no Kalshi price from the same moment"] += 1
                 continue
             listed = {
                 side: [{"px": market[key], "qty": "1000000"}] if market.get(key) else []
                 for side, key in (("bids", "bestBidQuote"), ("offers", "bestAskQuote"))
             }
-            found = row(pair, book_k, listed, read_k, apart, rate(right), True)
+            found = row(pair, kalshi[0], listed, at, kalshi[1], rate(right), True)
             seen["compared"] += found is not None
             if found and found["profit_at_api_fee"] > 0:
                 seen["listed gap"] += 1
                 save(found)
-                await confirm(pair)
+                task = asyncio.create_task(confirm(pair))
+                checking.add(task)
+                task.add_done_callback(checking.discard)
 
     async def confirm(pair):
         left, right, _ = pair
-        try:
-            book, read_p = await exchanges.polymarket_book(http_books, left.id)
-            book_k, read_k = (await exchanges.kalshi_books(http_k, [right.id]))[right.id]
-        except (httpx.HTTPError, ValueError, KeyError):
+        for _attempt in range(2):
+            try:
+                (book, at), _ = await asyncio.gather(
+                    exchanges.polymarket_book(http_books, left.id),
+                    history.read(http_k, [right.id]),
+                )
+            except (httpx.HTTPError, ValueError, KeyError):
+                seen["gap not checked: failed read"] += 1
+                return
+            if book is None:
+                seen["gap not checked: market paused or closed"] += 1
+                return
+            kalshi = history.at(right.id, at)
+            if kalshi:
+                break
+            # An old copy, from before Kalshi was read. Ask again once it has expired.
+            age = (exchanges.now() - at).total_seconds()
+            await asyncio.sleep(max(0, REFRESH_SECONDS - age))
+        else:
+            seen["gap not checked: old copy of the book"] += 1
             return
-        apart = abs((read_k - read_p).total_seconds())
-        if book is None or apart > MAX_SECONDS_APART:
-            seen["gap not confirmed: book closed or stale"] += 1
-            return
-        found = row(pair, book_k, book, read_k, apart, rate(right), False)
+        found = row(pair, kalshi[0], book, at, kalshi[1], rate(right), False)
         if found and found["profit_at_api_fee"] > 0:
             seen["gap with size on both books"] += 1
             save(found)
         else:
-            seen["gap gone by the time the book was read"] += 1
+            seen["no gap in the full books"] += 1
 
     chunks = [pairs[i : i + 50] for i in range(0, len(pairs), 50)]
     await asyncio.gather(*map(group, chunks))
+    await asyncio.gather(*checking)
 
 
 async def run(catalog, minutes, out):
@@ -170,7 +207,14 @@ async def record(http_k, http_p, http_books, pairs, rate, until, out):
             writer.writerow({k: scan.text(found[k]) for k in FIELDS})
             file.flush()
 
+        async def report():
+            while True:
+                await asyncio.sleep(60)
+                print(f"{exchanges.now():%H:%M:%S}  {dict(seen)}", flush=True)
+
+        reporting = asyncio.create_task(report())
         await watch(http_k, http_p, http_books, pairs, rate, until, save, seen)
+        reporting.cancel()
     for name, count in seen.items():
         print(f"{count:>7}  {name}")
 

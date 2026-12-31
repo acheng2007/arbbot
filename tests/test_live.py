@@ -41,7 +41,7 @@ def test_listed_gap_is_checked_against_the_full_book(monkeypatch):
         # A YES bid at 0.55 means NO can be bought at 0.45.
         return {"k": ({"yes_dollars": [["0.55", "100"]], "no_dollars": [["0.44", "100"]]}, NOW)}
 
-    clock = iter([NOW, NOW])
+    clock = iter([NOW] * 2)
     monkeypatch.setattr(exchanges, "now", lambda: next(clock, NOW + timedelta(hours=1)))
     monkeypatch.setattr(live, "REFRESH_SECONDS", 0)
     monkeypatch.setattr(live, "polymarket_quotes", quotes)
@@ -53,4 +53,15 @@ def test_listed_gap_is_checked_against_the_full_book(monkeypatch):
     asyncio.run(live.watch(None, None, None, [pair], lambda _: D("0.07"), until, saved.append, seen))
     assert [r["listed_only"] for r in saved] == [True]
     assert saved[0]["buy"] == "Kalshi NO" and saved[0]["profit_at_api_fee"] > 0
-    assert seen == {"compared": 1, "listed gap": 1, "gap gone by the time the book was read": 1}
+    assert seen == {"compared": 1, "listed gap": 1, "no gap in the full books": 1}
+
+
+def test_old_answer_is_compared_with_the_kalshi_price_of_that_moment():
+    history = live.KalshiHistory()
+    for seconds in range(0, 90, 5):
+        history.add({"k": (f"book {seconds}", NOW + timedelta(seconds=seconds))})
+    assert history.at("k", NOW + timedelta(seconds=61)) == ("book 60", 1)
+    # Forgotten, not read yet, and never read.
+    assert history.at("k", NOW) is None
+    assert history.at("k", NOW + timedelta(seconds=95)) is None
+    assert history.at("other", NOW) is None
