@@ -1,6 +1,6 @@
 # Status
 
-Updated December 30, 2026.
+Updated December 31, 2026.
 
 **Current gate:** Gate 1 in [AGENTS.md](../AGENTS.md), are there real gaps?
 
@@ -16,6 +16,9 @@ Of those, 176 could have made a dollar or more after fees on listed prices, and 
 **Known limits:** Polymarket US allows about five order-book reads every ten seconds, so gaps that last seconds, such as during live games, are missed.
 A full run of `python -m arb.scan` that read only the top eight books also worked, about 25 minutes later.
 
-**Blocking:** nothing.
+**Direction from Adam, December 31:** look for gaps during live events, where speed matters, and have the bot place both orders itself.
+`arb/live.py` watches games in progress. `arb/trade.py` is the order code. It is switched off and has only been tested with pretend exchanges.
 
-**Next action:** run `python -m arb.scan` once a day for several days, including during live games, and record whether any unflagged gap beats what the same money would earn elsewhere.
+**Blocking:** seeing gaps shorter than 30 seconds needs an API key on both exchanges. Placing orders also needs Adam's spending and loss limits and a clear go-ahead.
+
+**Next action:** run `python -m arb.live` during live US games, and record how often gaps appear, how big they are, and how long they last.

@@ -198,7 +198,8 @@ def replace_raw(contract, raw):
     return contract
 
 
-async def price_pairs(http_k, http_books, pairs, kalshi, limit, outcomes):
+def rates(kalshi):
+    """A function giving a Kalshi contract's fee rate, or None when it is not known."""
     changed = set(kalshi["changed"])
 
     def rate(contract):
@@ -207,6 +208,11 @@ async def price_pairs(http_k, http_books, pairs, kalshi, limit, outcomes):
             return None
         return prices.kalshi_rate(kalshi["series"].get(event["series_ticker"], {}))
 
+    return rate
+
+
+async def price_pairs(http_k, http_books, pairs, kalshi, limit, outcomes):
+    rate = rates(kalshi)
     known = [p for p in pairs if rate(p[1]) is not None]
     outcomes["fee unknown"] = len(pairs) - len(known)
     books = await exchanges.kalshi_books(http_k, [p[1].id for p in known])
