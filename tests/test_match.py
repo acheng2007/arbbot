@@ -150,3 +150,19 @@ def test_first_half_is_not_the_whole_game():
     )  # fmt: skip
     full = kalshi("KXS-1-R", "Rovers vs Hawks: Spread", "Rovers wins by more than 1.5 goals", "If Rovers win")
     assert veto(half, full)
+
+
+def test_protected_player_market_gives_way_to_the_plain_one():
+    theirs = polymarket(
+        "td-lee", "Will Sam Lee record 1+ touchdowns?", "Sam Lee 1+", kind="props",
+        description="This market will settle to Yes if Sam Lee records 1 or more touchdowns "
+        "in the Ashford vs Bexley game scheduled for January 3, 2027.",
+    )  # fmt: skip
+    rule = "If Sam Lee records 1+ touchdowns in the Ashford vs Bexley game originally scheduled for "
+    rule += "Jan 3, 2027, then the market resolves to Yes."
+    refund = "This Contract is designated as protected."
+    plain = kalshi("TD-G-LEE", "Ashford vs Bexley: Touchdowns", "Sam Lee: 1+", rule)
+    protected = kalshi(
+        "TDPROT-G-LEE", "Ashford vs Bexley: Touchdowns", "Sam Lee: 1+", rule, rules_secondary=refund
+    )
+    assert [p[1].id for p in pair_up([theirs], [protected, plain])] == ["TD-G-LEE"]

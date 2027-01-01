@@ -76,6 +76,11 @@ def full_name(team):
     return max(options, key=len)
 
 
+def is_protected(m):
+    """Kalshi refunds these at a fair price if the player does not play after halftime."""
+    return "designated as protected" in (m.get("rules_secondary") or "")
+
+
 def from_kalshi(event, m):
     low, high = (None if m.get(k) is None else float(m[k]) for k in ("floor_strike", "cap_strike"))
     kind = m.get("strike_type")
@@ -93,11 +98,13 @@ def from_kalshi(event, m):
         bounds = bounds_from_text(m["yes_sub_title"])
     # Sub-titles such as "EDM vs PIT (Jan 3)" repeat the teams as codes.
     sub_title = re.sub(r"[A-Z&]{2,6} (?:vs|at) [A-Z&]{2,6}", "", event.get("sub_title") or "")
+    # A player market and its "protected" twin differ only when the player leaves the game early.
+    protected = " Protected" if is_protected(m) else ""
     code = re.sub(r"[\d.]+$", "", m["ticker"].rsplit("-", 1)[-1]).lower()
     return Contract(
         m["ticker"],
         event["event_ticker"],
-        f"{event['title']} {sub_title}".strip(),
+        f"{event['title']} {sub_title}".strip() + protected,
         m["yes_sub_title"],
         m["rules_primary"],
         bounds,

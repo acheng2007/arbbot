@@ -20,13 +20,14 @@ from pathlib import Path
 import httpx
 
 from arb import exchanges, prices
-from arb.contracts import from_kalshi, from_polymarket
+from arb.contracts import from_kalshi, from_polymarket, is_protected
 from arb.match import match
 
 MAX_SECONDS_APART = 10
 BOOK_CACHE_SECONDS = 30  # Polymarket US serves a stored copy of each book for this long.
 MIN_PROFIT = 1  # Dollars. Smaller gaps are not worth reading a book for.
 SUSPICIOUS = Decimal("0.10")
+PROTECTED = "Kalshi refunds if the player does not play after halftime, Polymarket US does not"
 FIELDS = (
     "question outcome buy size kalshi_price polymarket_price kalshi_fee polymarket_fee "
     "before_fees cost profit return_pct yearly_pct profit_at_api_fee settles kalshi_read polymarket_read "
@@ -116,6 +117,8 @@ def quote(pair, kalshi, polymarket, rate_k):
         check = "one exchange has offers on one side only, so its price may mean little"
     elif abs(apart[0] - apart[1]) > SUSPICIOUS:
         check = "prices far apart: rules probably differ or one book is empty"
+    elif is_protected(right.raw):
+        check = PROTECTED
     ends = [right.raw.get("expected_expiration_time") or right.raw["close_time"]]
     ends.append(left.raw.get("endDate") or ends[0])
     days = max(1, (datetime.fromisoformat(max(ends)) - exchanges.now()).days)

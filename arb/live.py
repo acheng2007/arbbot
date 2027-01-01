@@ -16,6 +16,7 @@ from pathlib import Path
 import httpx
 
 from arb import exchanges, prices, scan
+from arb.contracts import is_protected
 from arb.match import match
 
 REFRESH_SECONDS = 31
@@ -70,7 +71,7 @@ def row(pair, kalshi, book, at, apart, rate, listed_only):
         "profit_at_app_fee": app["profit"],
         "listed_only": listed_only,
         "seconds_apart": round(apart, 1),
-        "check": "prices far apart" if far else "",
+        "check": "prices far apart" if far else scan.PROTECTED if is_protected(right.raw) else "",
     }
 
 
