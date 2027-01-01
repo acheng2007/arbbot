@@ -1,1 +1,0 @@
-"""Pure, conservative arbitrage calculations."""

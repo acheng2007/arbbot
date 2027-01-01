@@ -101,9 +101,9 @@ Never claim that a check passed if it was not run.
 
 # Stack
 
-Keep the current stack: Python, FastAPI, and PostgreSQL in `backend/`, and Next.js in `apps/web/`.
-Setup and commands are in `docs/development.md`.
-Regenerate the TypeScript client after changing an API schema, and never edit generated files by hand.
+Python only, in `arb/`, with tests in `tests/`.
+Setup and commands are in `README.md`.
+The earlier FastAPI, PostgreSQL, and Next.js app is in the git history before this layout. Do not bring it back before Gate 4.
 
 # Documents
 
@@ -113,7 +113,7 @@ Update it when one of those changes, replace old text instead of appending, and 
 
 Do not create handoff files, roadmaps, or decision records.
 This file overrides every other document in the repo.
-The roadmap, `docs/decisions/`, `docs/contributing/`, `CONTRIBUTING.md`, and the open issues describe the old plan and are background only.
+The open issues describe the old plan and are background only.
 
 # Writing and Git
 
